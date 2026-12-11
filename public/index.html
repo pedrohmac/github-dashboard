@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/vendor/xterm.css">
+<style>
+:root{color-scheme:dark;
+  --bg:#0B0C0E;--panel:#0E0F12;--raise:#121316;--hover:#15171B;--line:#1F2126;--line2:#23262C;
+  --text:#E7E8EA;--soft:#C4C7CD;--muted:#8A8F98;
+  --green:#3FD68A;--green-bg:#0F2219;--amber:#F5B84B;--amber-bg:#221A0C;--blue:#9EC2FF;--blue-bg:#101A2C;--red:#FF8A8A;--red-bg:#2A1517;
+  --mono:'JetBrains Mono',ui-monospace,monospace;--ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;transition:background .15s,border-color .15s,transform .15s var(--ease),opacity .15s}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.sr{position:absolute;left:-9999px}
+a{color:inherit;text-decoration:none}
+a:hover{color:#fff}
+
+.app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);height:100vh}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
+.seg{display:flex;gap:3px;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{height:30px;padding:0 12px;border-radius:7px;border:0;background:transparent;color:var(--muted);font-size:13px}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--line2);color:var(--text)}
+.search{flex:1 1 240px;display:flex;align-items:center;gap:8px;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:36px;color:var(--muted)}
+.search:focus-within{border-color:#2F3440}
+.search input{flex:1;background:transparent;border:0;outline:none;color:var(--text)}
+kbd{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid #2C2F36;border-radius:5px;padding:1px 6px}
+.sync{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;background:none;border:0;padding:6px 8px;border-radius:8px}
+.sync:hover{background:var(--hover);color:var(--text)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.loading .dot{animation:pulse 1s ease-in-out infinite;background:var(--blue)}
+@keyframes pulse{50%{opacity:.3}}
+
+.body{display:flex;min-height:0;min-width:0}
+aside{width:250px;flex:none;padding:18px 12px;border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:20px}
+.group h3{margin:0;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 10px 8px}
+.repo{display:flex;justify-content:space-between;align-items:center;width:100%;padding:7px 10px;border-radius:8px;border:0;background:transparent;color:var(--soft);font-size:13px;text-align:left}
+.repo:hover{background:var(--hover)}
+.repo[aria-pressed=true]{background:var(--line2);color:var(--text)}
+.repo span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repo .n{display:flex;gap:6px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.repo .n i{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.repo .n i.warn{background:var(--amber)}
+
+main{flex:1;min-width:0;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:16px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-size:26px;font-weight:600;letter-spacing:-.02em}
+.sub{margin:6px 0 0;color:var(--muted)}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line2);background:var(--raise);color:var(--text);font-size:13px}
+.btn:hover:not(:disabled){background:#1A1C21;border-color:#2C2F36}
+.btn.primary{border:0;background:var(--green);color:#062012;font-weight:600}
+.btn.primary:hover:not(:disabled){background:#5BE39E}
+.btn.sm{height:32px;padding:0 12px;border-radius:8px}
+
+.batch{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#0F1A14;border:1px solid #1E3A2A;
+  max-height:60px;opacity:1;transition:max-height .3s var(--ease),opacity .2s,padding .3s var(--ease),margin .3s var(--ease)}
+.batch.hide{max-height:0;opacity:0;padding-top:0;padding-bottom:0;margin-top:-16px;border-width:0;overflow:hidden}
+.batch .txt{flex:1;font-size:13px;color:#BFEFD3}
+.batch select{height:32px;border-radius:8px;border:1px solid #23402F;background:#0B140F;color:#BFEFD3;padding:0 8px;font-size:13px}
+
+.tablewrap{border:1px solid var(--line);border-radius:14px;overflow-x:auto;background:var(--panel)}
+table{width:100%;border-collapse:separate;border-spacing:0}
+th{text-align:left;padding:11px 12px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:13px 12px;border-bottom:1px solid #17191D;vertical-align:middle;transition:background .15s}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--hover)}
+tbody tr.sel td{background:#101A14}
+tbody tr.live td{background:#17140D}
+tbody.anim tr{animation:in .35s var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+th:first-child,td:first-child{padding-left:16px;width:36px}
+th:last-child,td:last-child{padding-right:16px;text-align:right}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--green);cursor:pointer;margin:0;vertical-align:middle}
+input[type=checkbox]:disabled{opacity:.2;cursor:not-allowed}
+.t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.t a{font-weight:500}
+.t span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12px;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.b-ready{background:var(--green-bg);color:var(--green)}
+.b-conflict{background:var(--amber-bg);color:var(--amber)}
+.b-blocked{background:var(--blue-bg);color:var(--blue)}
+.b-unknown,.b-draft{background:#18191C;color:var(--muted)}
+.c-ok{color:var(--green)}.c-bad{color:var(--red)}.c-run{color:var(--blue)}.c-none{color:var(--muted)}
+.fix{height:30px;padding:0 12px;border-radius:8px;border:1px solid #4A3818;background:#1C170E;color:var(--amber);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.fix:hover{background:#2A2214;border-color:#7A5A1E}
+.fix.on{border-color:#2C2F36;background:var(--raise);color:var(--text)}
+.one{height:30px;padding:0 12px;border-radius:8px;border:1px solid #1E3A2A;background:#0F1A14;color:var(--green);font-size:12px;font-weight:600;white-space:nowrap}
+.one:hover:not(:disabled){background:#14261C;border-color:#2B5A40}
+td.empty{padding:48px 16px;text-align:center;color:var(--muted)}
+.wt{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:1px 7px;border-radius:999px;background:#151A24;color:var(--blue);font-family:var(--mono);font-size:11px;white-space:nowrap;vertical-align:1px}
+.batch .opt{display:flex;align-items:center;gap:7px;font-size:13px;color:#BFEFD3;cursor:pointer}
+
+.panel{width:0;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;overflow:hidden;transition:width .35s var(--ease)}
+.panel.open{width:min(560px,46vw)}
+@media (max-width:1600px){.body:has(.panel.open) aside{display:none}}
+.ph{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);min-width:400px}
+.ph .live{width:8px;height:8px;border-radius:50%;background:var(--amber);animation:pulse 1.6s ease-in-out infinite}
+.ph .live.done{animation:none;background:var(--muted)}
+.ph .ttl{flex:1;min-width:0}
+.ph .ttl b{display:block;font-weight:600}
+.ph .ttl span{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.icon{width:32px;height:32px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--muted);display:grid;place-items:center}
+.icon:hover{background:#1A1C21;color:var(--text)}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;overflow-x:auto;min-width:400px}
+.tabs:empty{display:none}
+.tabs button{height:28px;padding:0 10px;border-radius:7px 7px 0 0;border:1px solid transparent;border-bottom:0;background:transparent;color:var(--muted);font-family:var(--mono);font-size:12px;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:#0A0B0D;border-color:var(--line);color:var(--text)}
+.terms{flex:1;min-height:0;position:relative;background:#0A0B0D;min-width:400px}
+.term{position:absolute;inset:0;padding:10px 4px 10px 12px;display:none}
+.term.show{display:block}
+.pf{padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);min-width:400px}
+
+.toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:9;width:min(560px,calc(100% - 32px))}
+.toast{background:#16181C;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:0 20px 40px -16px #000;animation:in .3s var(--ease)}
+.toast.err{border-color:#4A2226}
+.toast b{font-weight:600}
+.toast .e{color:var(--red);font-family:var(--mono);font-size:12px;display:block;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3FD68A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8.5 6c5 0 7 2 7 3.5"/></svg>
+      Merge Desk
+    </div>
+    <nav class="seg" id="scopes" aria-label="Scope"></nav>
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="sr">Search pull requests</span>
+      <input id="q" type="text" placeholder="Search PRs, repos, authors" autocomplete="off">
+      <kbd>⌘K</kbd>
+    </label>
+    <button class="sync" id="sync" title="Refresh"><span class="dot"></span><span id="synced">Loading…</span></button>
+  </header>
+
+  <div class="body">
+    <aside id="repos" aria-label="Repositories"></aside>
+
+    <main>
+      <div class="head">
+        <div>
+          <h1>Open pull requests</h1>
+          <p class="sub" id="summary">&nbsp;</p>
+        </div>
+        <button class="btn" id="selAll">Select all mergeable</button>
+      </div>
+
+      <div class="batch hide" id="batch" role="region" aria-label="Batch merge">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3FD68A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        <span class="txt" id="batchTxt"></span>
+        <label><span class="sr">Merge method</span>
+          <select id="method"><option value="squash">Squash</option><option value="merge">Merge commit</option><option value="rebase">Rebase</option></select>
+        </label>
+        <label class="opt" title="Runs work-axi finish / finish-pr for PRs built in a treehouse worktree"><input type="checkbox" id="cleanup" checked> Clean up worktrees</label>
+        <button class="btn sm" id="clear" style="background:transparent">Clear</button>
+        <button class="btn sm primary" id="merge"></button>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th scope="col"><span class="sr">Select</span></th>
+            <th scope="col">Pull request</th>
+            <th scope="col">Checks</th>
+            <th scope="col">Mergeable</th>
+            <th scope="col">Updated</th>
+            <th scope="col"><span class="sr">Action</span></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <section class="panel" id="panel" aria-label="Claude Code session">
+      <div class="ph">
+        <span class="live" id="live"></span>
+        <div class="ttl"><b>Claude Code</b><span id="ptitle"></span></div>
+        <button class="icon" id="kill" title="End session" aria-label="End session">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+        <button class="icon" id="hide" title="Hide panel" aria-label="Hide panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <div class="terms" id="terms"></div>
+      <div class="pf" id="pdir"></div>
+    </section>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const keyOf = p => `${p.repo}#${p.num}`;
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, { ...opts, headers: { 'content-type': 'application/json' } });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+
+const S = { mergingKeys: new Set(), data: null, scope: 'all', repo: null, q: '', sel: new Set(), syncedAt: 0, merging: false, sessions: [], active: null, open: false };
+const terms = new Map(); // key -> { term, fit, ws, el, exited }
+
+const LABEL = { ready: 'Ready', conflict: 'Conflicts', blocked: 'Blocked', unknown: 'Checking…', draft: 'Draft' };
+const CHECKS = { SUCCESS: ['c-ok', '✓ passing'], FAILURE: ['c-bad', '✗ failing'], ERROR: ['c-bad', '✗ error'], PENDING: ['c-run', '● running'], EXPECTED: ['c-run', '● waiting'] };
+
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  return s < 60 ? 'now' : s < 3600 ? `${s / 60 | 0}m` : s < 86400 ? `${s / 3600 | 0}h` : `${s / 86400 | 0}d`;
+}
+
+function visible() {
+  if (!S.data) return [];
+  const q = S.q.toLowerCase();
+  return S.data.prs.filter(p =>
+    (S.scope === 'all' || p.owner === S.scope) &&
+    (!S.repo || p.repo === S.repo) &&
+    (!q || `${p.title} ${p.repo} ${p.author} ${p.head}`.toLowerCase().includes(q)));
+}
+
+function render() {
+  const d = S.data;
+  if (!d) return;
+  // scopes
+  $('scopes').innerHTML = ['all', ...d.owners].map(o =>
+    `<button data-scope="${esc(o)}" aria-pressed="${S.scope === o}">${o === 'all' ? 'All' : esc(o)}</button>`).join('');
+  // sidebar
+  $('repos').innerHTML = d.owners.filter(o => S.scope === 'all' || S.scope === o).map(o => {
+    const repos = {};
+    for (const p of d.prs.filter(p => p.owner === o)) (repos[p.repo] ??= []).push(p);
+    const names = Object.keys(repos).sort();
+    return `<div class="group"><h3>${esc(o)}</h3>${names.length ? names.map(r =>
+      `<button class="repo" data-repo="${esc(r)}" aria-pressed="${S.repo === r}"><span>${esc(r.split('/')[1])}</span>
+        <span class="n">${repos[r].length}<i class="${repos[r].some(p => p.status === 'conflict') ? 'warn' : ''}"></i></span></button>`).join('')
+      : '<div class="repo" style="color:var(--muted)">No open PRs</div>'}</div>`;
+  }).join('');
+  // table
+  const list = visible();
+  const live = new Set(S.sessions.filter(s => !s.exited).map(s => s.key));
+  $('rows').innerHTML = list.length ? list.map(p => {
+    const k = keyOf(p), on = S.sel.has(k), [cc, ct] = CHECKS[p.checks] || ['c-none', '—'];
+    const hint = p.status === 'blocked' ? 'Branch protection: needs review or required checks' : p.mergeState;
+    return `<tr class="${on ? 'sel' : live.has(k) ? 'live' : ''}">
+      <td><input type="checkbox" data-sel="${esc(k)}" aria-label="Select ${esc(k)}" ${on ? 'checked' : ''} ${p.status === 'ready' ? '' : 'disabled'}></td>
+      <td><div class="t"><a href="${esc(p.url)}" target="_blank" rel="noreferrer">${esc(p.title)}</a>
+        <span>${esc(p.repo)} #${p.num} · ${esc(p.author)} · ${esc(p.head)} → ${esc(p.base)}${p.cleanup ? `<i class="wt" title="After merge: ${esc(p.cleanup.cmd)}">⎇ ${esc(p.cleanup.label)}</i>` : ''}</span></div></td>
+      <td class="mono ${cc}">${ct}</td>
+      <td><span class="badge b-${p.status}" title="${esc(hint)}">${LABEL[p.status]}</span></td>
+      <td style="color:var(--muted);font-size:13px">${ago(p.updatedAt)}</td>
+      <td>${p.status === 'conflict' || live.has(k) ? `<button class="fix ${live.has(k) ? 'on' : ''}" data-fix="${esc(k)}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>
+        ${live.has(k) ? 'Open session' : 'Fix with Claude'}</button>` : p.status === 'ready'
+        ? `<button class="one" data-merge="${esc(k)}" ${S.merging ? 'disabled' : ''} title="${esc($('method').value)} merge${p.cleanup && $('cleanup').checked ? ' + clean up worktree' : ''}">${S.mergingKeys.has(k) ? 'Merging…' : 'Merge'}</button>` : ''}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="empty">${d.prs.length ? 'Nothing matches these filters.' : 'No open pull requests. Nice.'}</td></tr>`;
+  // summary + batch
+  const n = s => list.filter(p => p.status === s).length;
+  $('summary').textContent = `${list.length} open · ${n('ready')} ready to merge · ${n('conflict')} with conflicts`;
+  const sel = [...S.sel];
+  $('batch').classList.toggle('hide', !sel.length);
+  const wts = S.data.prs.filter(p => S.sel.has(keyOf(p)) && p.cleanup).length;
+  $('batchTxt').textContent = `${sel.length} selected · no merge conflicts${wts ? ` · ${wts} worktree${wts > 1 ? 's' : ''}` : ''}`;
+  $('merge').textContent = S.merging ? 'Merging…' : `Merge ${sel.length}`;
+  $('merge').disabled = S.merging;
+  renderPanel();
+}
+
+function renderPanel() {
+  const s = S.sessions.find(x => x.key === S.active);
+  $('panel').classList.toggle('open', S.open && !!s);
+  $('tabs').innerHTML = S.sessions.length > 1 ? S.sessions.map(x =>
+    `<button data-tab="${esc(x.key)}" aria-pressed="${x.key === S.active}">${esc(x.repo.split('/')[1])} #${x.num}${x.exited ? ' · done' : ''}</button>`).join('') : '';
+  if (!s) return;
+  $('ptitle').textContent = `${s.repo} #${s.num} · ${s.exited ? 'session ended' : 'resolving conflicts'}`;
+  $('live').classList.toggle('done', s.exited);
+  $('pdir').textContent = `cd ${s.dir}`;
+  for (const [k, t] of terms) t.el.classList.toggle('show', k === S.active);
+  const t = terms.get(S.active);
+  if (t) requestAnimationFrame(() => { t.fit.fit(); t.term.focus(); });
+}
+
+function attach(info) {
+  if (terms.has(info.key)) return;
+  const el = document.createElement('div');
+  el.className = 'term';
+  $('terms').appendChild(el);
+  const term = new Terminal({
+    fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontSize: 12.5, lineHeight: 1.25, cursorBlink: true, allowProposedApi: true,
+    theme: { background: '#0A0B0D', foreground: '#E7E8EA', cursor: '#3FD68A', selectionBackground: '#2A3B30',
+      black: '#15171B', red: '#FF8A8A', green: '#3FD68A', yellow: '#F5B84B', blue: '#9EC2FF', magenta: '#D4A5FF', cyan: '#7EE0E6', white: '#C4C7CD',
+      brightBlack: '#5B606A', brightWhite: '#FFFFFF' },
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(el);
+  const ws = new WebSocket(`ws://${location.host}/ws?key=${encodeURIComponent(info.key)}`);
+  const t = { term, fit, ws, el };
+  const resize = () => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+  ws.onopen = () => { if (el.classList.contains('show')) fit.fit(); resize(); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'data') term.write(m.data);
+    if (m.type === 'exit') {
+      term.write('\r\n\x1b[90m— session ended —\x1b[0m\r\n');
+      const s = S.sessions.find(x => x.key === info.key);
+      if (s) { s.exited = true; render(); }
+    }
+  };
+  term.onData(data => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'input', data })));
+  term.onResize(resize);
+  new ResizeObserver(() => el.classList.contains('show') && fit.fit()).observe(el);
+  terms.set(info.key, t);
+}
+
+async function openSession(key) {
+  const p = S.data.prs.find(x => keyOf(x) === key);
+  let info = S.sessions.find(s => s.key === key && !s.exited);
+  if (!info) {
+    try {
+      info = await api('/api/sessions', { method: 'POST', body: JSON.stringify({ repo: p.repo, num: p.num, base: p.base }) });
+    } catch (e) { return toast(`<b>Couldn't start Claude</b><span class="e">${esc(e.message)}</span>`, true); }
+    const old = terms.get(key);
+    if (old) { old.ws.close(); old.term.dispose(); old.el.remove(); terms.delete(key); }
+    S.sessions = [...S.sessions.filter(s => s.key !== key), info];
+  }
+  attach(info);
+  S.active = key; S.open = true;
+  render();
+}
+
+function toast(html, err) {
+  const el = document.createElement('div');
+  el.className = `toast${err ? ' err' : ''}`;
+  el.innerHTML = html;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), err ? 12000 : 5000);
+}
+
+async function load() {
+  document.body.classList.add('loading');
+  $('synced').textContent = 'Syncing…';
+  try {
+    const [data, sessions] = await Promise.all([api('/api/prs'), api('/api/sessions')]);
+    S.data = data; S.sessions = sessions; S.syncedAt = Date.now();
+    const ready = new Set(data.prs.filter(p => p.status === 'ready').map(keyOf));
+    S.sel = new Set([...S.sel].filter(k => ready.has(k)));
+    for (const s of sessions) attach(s);
+    $('rows').classList.add('anim'); setTimeout(() => $('rows').classList.remove('anim'), 400);
+    if (!S.active && sessions.length) S.active = sessions[0].key;
+    render();
+  } catch (e) {
+    toast(`<b>Couldn't load PRs</b><span class="e">${esc(e.message)}</span>`, true);
+  }
+  document.body.classList.remove('loading');
+  tick();
+}
+function tick() {
+  if (!S.syncedAt) return;
+  const s = (Date.now() - S.syncedAt) / 1000 | 0;
+  $('synced').textContent = `Synced ${s < 60 ? `${s}s` : `${s / 60 | 0}m`} ago`;
+}
+
+// events
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-scope],[data-repo],[data-fix],[data-tab],[data-merge]');
+  if (!b) return;
+  if (b.dataset.merge) return mergePRs(S.data.prs.filter(p => keyOf(p) === b.dataset.merge));
+  if (b.dataset.scope) { S.scope = b.dataset.scope; S.repo = null; }
+  if (b.dataset.repo) S.repo = S.repo === b.dataset.repo ? null : b.dataset.repo;
+  if (b.dataset.fix) return openSession(b.dataset.fix);
+  if (b.dataset.tab) { S.active = b.dataset.tab; S.open = true; }
+  render();
+});
+$('rows').addEventListener('change', e => {
+  const k = e.target.dataset.sel;
+  if (!k) return;
+  e.target.checked ? S.sel.add(k) : S.sel.delete(k);
+  render();
+});
+$('q').addEventListener('input', e => { S.q = e.target.value; render(); });
+$('selAll').onclick = () => { visible().filter(p => p.status === 'ready').forEach(p => S.sel.add(keyOf(p))); render(); };
+$('clear').onclick = () => { S.sel.clear(); render(); };
+$('sync').onclick = load;
+$('hide').onclick = () => { S.open = false; render(); };
+$('kill').onclick = async () => {
+  const k = S.active;
+  await api(`/api/sessions?key=${encodeURIComponent(k)}`, { method: 'DELETE' });
+  const t = terms.get(k);
+  if (t) { t.ws.close(); t.term.dispose(); t.el.remove(); terms.delete(k); }
+  S.sessions = S.sessions.filter(s => s.key !== k);
+  S.active = S.sessions[0]?.key ?? null;
+  render();
+};
+async function mergePRs(prs) {
+  const items = prs.map(p => ({ repo: p.repo, num: p.num, sha: p.sha, head: p.head }));
+  S.merging = true; S.mergingKeys = new Set(prs.map(keyOf)); render();
+  try {
+    const res = await api('/api/merge', { method: 'POST', body: JSON.stringify({ items, method: $('method').value, cleanup: $('cleanup').checked }) });
+    const ok = res.filter(r => r.ok), bad = res.filter(r => !r.ok);
+    if (ok.length) toast(`<b>Merged ${ok.length}</b> · ${ok.map(r => `${esc(r.repo.split('/')[1])} #${r.num}`).join(', ')}`);
+    const cleaned = res.filter(r => r.cleaned);
+    if (cleaned.length) toast(`<b>Worktrees cleaned up</b> · ${cleaned.map(r => esc(r.cleaned)).join(', ')}`);
+    for (const r of res.filter(r => r.cleanupError)) toast(`<b>${esc(r.repo)} #${r.num} merged, worktree kept</b><span class="e">${esc(r.cleanupError)}</span>`, true);
+    for (const r of bad) toast(`<b>${esc(r.repo)} #${r.num} not merged</b><span class="e">${esc(r.error)}</span>`, true);
+    for (const r of ok) S.sel.delete(keyOf(r));
+  } catch (e) { toast(`<b>Merge failed</b><span class="e">${esc(e.message)}</span>`, true); }
+  S.merging = false; S.mergingKeys.clear();
+  await load();
+}
+$('merge').onclick = () => mergePRs(S.data.prs.filter(p => S.sel.has(keyOf(p))));
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); $('q').focus(); }
+});
+setInterval(tick, 1000);
+setInterval(() => !S.merging && !document.hidden && load(), 60000);
+load();
+</script>
+</body>
+</html>
