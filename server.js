@@ -178,7 +178,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/sessions') return send(res, 200, [...sessions.values()].map(sessionInfo));
     if (req.method === 'POST' && url.pathname === '/api/merge') {
       const { items, method = 'squash', cleanup = true } = await body(req);
-      if (!METHODS.includes(method) || !Array.isArray(items) || !items.every(i => REPO_RE.test(i.repo) && Number.isInteger(i.num)))
+      if (!METHODS.includes(method) || !Array.isArray(items) || !items.every(i => REPO_RE.test(i.repo) && Number.isInteger(i.num) && (i.sha == null || /^[0-9a-f]{40,64}$/.test(i.sha))))
         return send(res, 400, { error: 'bad request' });
       return send(res, 200, await mergeAll(items, method, cleanup === true));
     }
@@ -210,7 +210,8 @@ server.on('upgrade', (req, socket, head) => {
     s.clients.add(ws);
     ws.on('close', () => s.clients.delete(ws));
     ws.on('message', raw => {
-      const m = JSON.parse(raw);
+      let m;
+      try { m = JSON.parse(raw); } catch { return; } // a malformed frame must not crash the server
       if (s.exited) return;
       if (m.type === 'input') s.pty.write(m.data);
       if (m.type === 'resize' && m.cols > 0 && m.rows > 0) s.pty.resize(m.cols, m.rows);
