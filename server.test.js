@@ -26,3 +26,15 @@ test('cleanupFor', async () => {
   assert.equal(cleanupFor({ repo: 'O/r', num: 155, head: 'other', sha: 'abc' }, ws).args[2], 'finish-pr'); // detached HEAD matched by sha
   assert.equal(cleanupFor({ repo: 'O/other', num: 126, head: 'feat/x', sha: 'abc' }, ws), null);
 });
+
+test('trustDir pre-accepts the trust dialog without touching other config', async () => {
+  const { trustDir } = await import('./server.js');
+  const { mkdtemp, readFile, writeFile } = await import('node:fs/promises');
+  const f = `${await mkdtemp(`${(await import('node:os')).tmpdir()}/md-`)}/.claude.json`;
+  await trustDir('/w/a', f); // missing config: no file created
+  await assert.rejects(readFile(f));
+  await writeFile(f, JSON.stringify({ keep: 1, projects: { '/w/a': { x: 1 }, '/w/b': { y: 2 } } }));
+  await trustDir('/w/a', f);
+  assert.deepEqual(JSON.parse(await readFile(f, 'utf8')),
+    { keep: 1, projects: { '/w/a': { x: 1, hasTrustDialogAccepted: true }, '/w/b': { y: 2 } } });
+});

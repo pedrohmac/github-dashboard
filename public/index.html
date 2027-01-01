@@ -265,7 +265,7 @@ function render() {
       <td class="mono ${cc}">${ct}</td>
       <td><span class="badge b-${p.status}" title="${esc(hint)}">${LABEL[p.status]}</span></td>
       <td style="color:var(--muted);font-size:13px">${ago(p.updatedAt)}</td>
-      <td>${p.status === 'conflict' || live.has(k) ? `<button class="fix ${live.has(k) ? 'on' : ''}" data-fix="${esc(k)}">
+      <td>${p.status !== 'ready' && (p.status === 'conflict' || live.has(k)) ? `<button class="fix ${live.has(k) ? 'on' : ''}" data-fix="${esc(k)}">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>
         ${live.has(k) ? 'Open session' : 'Fix with Claude'}</button>` : p.status === 'ready'
         ? `<button class="one" data-merge="${esc(k)}" ${S.merging ? 'disabled' : ''} title="${esc($('method').value)} merge${p.cleanup && $('cleanup').checked ? ' + clean up worktree' : ''}">${S.mergingKeys.has(k) ? 'Merging…' : 'Merge'}</button>` : ''}</td></tr>`;
@@ -429,7 +429,8 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); $('q').focus(); }
 });
 setInterval(tick, 1000);
-setInterval(() => !S.merging && !document.hidden && load(), 60000);
+// every 15s while Claude is fixing something, so Merge shows up soon after its push; otherwise every minute
+setInterval(() => !S.merging && !document.hidden && (S.sessions.some(s => !s.exited) || Date.now() - S.syncedAt >= 60000) && load(), 15000);
 load();
 </script>
 </body>
