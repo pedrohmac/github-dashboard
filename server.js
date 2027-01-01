@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFile, readdir, mkdir } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,11 +109,23 @@ async function mergeAll(items, method, cleanup) {
 const sessions = new Map();
 const MAX_BUF = 512 * 1024;
 
+const workDir = (repo, num) => join(WORK, `${repo.replace('/', '__')}__${num}`);
+
+// Claude Code asks "trust this folder?" once per directory and every PR gets a fresh clone, so pre-accept it.
+// ponytail: unlocked read-modify-write of Claude's own config; an unreadable file is left alone and the prompt just shows.
+export async function trustDir(dir, file = join(process.env.CLAUDE_CONFIG_DIR || homedir(), '.claude.json')) {
+  const cfg = await readJson(file);
+  if (!cfg || cfg.projects?.[dir]?.hasTrustDialogAccepted) return;
+  cfg.projects = { ...cfg.projects, [dir]: { ...cfg.projects?.[dir], hasTrustDialogAccepted: true } };
+  await writeFile(`${file}.merge-desk`, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+  await rename(`${file}.merge-desk`, file);
+}
+
 function startSession({ repo, num, base }) {
   const key = `${repo}#${num}`;
   const existing = sessions.get(key);
   if (existing && !existing.exited) return existing;
-  const dir = join(WORK, `${repo.replace('/', '__')}__${num}`);
+  const dir = workDir(repo, num);
   const prompt = `PR #${num} in ${repo} has merge conflicts with ${base}. Merge origin/${base} into this branch ` +
     `(do not rebase or force-push), resolve every conflict preserving the intent of both sides, run the project's ` +
     `tests/build if available, and commit the merge. Then give me a short summary and ask before running git push.`;
@@ -186,6 +198,7 @@ const server = http.createServer(async (req, res) => {
       const { repo, num, base } = await body(req);
       if (!REPO_RE.test(repo) || !Number.isInteger(num) || !/^[\w./-]+$/.test(base)) return send(res, 400, { error: 'bad request' });
       await mkdir(WORK, { recursive: true });
+      await trustDir(workDir(repo, num)).catch(() => {});
       return send(res, 200, sessionInfo(startSession({ repo, num, base })));
     }
     if (req.method === 'DELETE' && url.pathname === '/api/sessions') {
